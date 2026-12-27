@@ -1408,11 +1408,34 @@ cgltf_size cgltf_decode_string(char* string)
 		case 't':  *write++ = '\t'; break;
 		case 'u':
 		{
-			// UCS-2 codepoint \uXXXX to UTF-8
+			// UTF-16 code unit \uXXXX, or two of them, to UTF-8
 			int character = 0;
 			for (cgltf_size i = 0; i < 4; ++i)
 			{
 				character = (character << 4) + cgltf_unhex(*read++);
+			}
+
+			if (character >= 0xD800 && character <= 0xDFFF)
+			{
+				int low = 0;
+				if (character <= 0xDBFF && read[0] == '\\' && read[1] == 'u')
+				{
+					for (cgltf_size i = 0; i < 4; ++i)
+					{
+						low = (low << 4) + cgltf_unhex(read[2 + i]);
+					}
+				}
+
+				if (low >= 0xDC00 && low <= 0xDFFF)
+				{
+					character = 0x10000 + ((character - 0xD800) << 10) + (low - 0xDC00);
+					read += 6;
+				}
+				else
+				{
+					// half of a pair is no character
+					character = 0xFFFD;
+				}
 			}
 
 			if (character <= 0x7F)
@@ -1424,9 +1447,16 @@ cgltf_size cgltf_decode_string(char* string)
 				*write++ = 0xC0 | ((character >> 6) & 0xFF);
 				*write++ = 0x80 | (character & 0x3F);
 			}
-			else
+			else if (character <= 0xFFFF)
 			{
 				*write++ = 0xE0 | ((character >> 12) & 0xFF);
+				*write++ = 0x80 | ((character >> 6) & 0x3F);
+				*write++ = 0x80 | (character & 0x3F);
+			}
+			else
+			{
+				*write++ = 0xF0 | ((character >> 18) & 0xFF);
+				*write++ = 0x80 | ((character >> 12) & 0x3F);
 				*write++ = 0x80 | ((character >> 6) & 0x3F);
 				*write++ = 0x80 | (character & 0x3F);
 			}

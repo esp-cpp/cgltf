@@ -32,6 +32,16 @@ int main(int, char**)
     size = cgltf_decode_string(string);
     check(string, "test ማግኔቶች test", size);
 
+    // surrogate pairs are one character of four bytes
+    strcpy(string, "\\ud83d\\ude80 \\uD800\\uDC00\\udbff\\udfff");
+    size = cgltf_decode_string(string);
+    check(string, "\xF0\x9F\x9A\x80 \xF0\x90\x80\x80\xF4\x8F\xBF\xBF", size);
+
+    // half of one is no character
+    strcpy(string, "\\ud83d \\ud83d\\u0030\\ude80\\ud83d\\ud83d\\ude80\\ud83d");
+    size = cgltf_decode_string(string);
+    check(string, "\xEF\xBF\xBD \xEF\xBF\xBD\x30\xEF\xBF\xBD\xEF\xBF\xBD\xF0\x9F\x9A\x80\xEF\xBF\xBD", size);
+
     // cgltf_decode_uri
     strcpy(string, "");
     size = cgltf_decode_uri(string);
